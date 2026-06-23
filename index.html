@@ -354,9 +354,7 @@
     const [min, max] = mins[key];
     settings[key] = Math.min(max, Math.max(min, settings[key] + delta));
     document.getElementById(key + '-val').textContent = settings[key];
-    if (!running && phase === 'work' && key === 'work') init();
-    if (!running && phase === 'short' && key === 'short') init();
-    if (!running && phase === 'long' && key === 'long') init();
+    if (!running && phase === key) init();
   }
 
   let notifTimeout;
