@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ポモドーロタイマー</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      user-select: none;
+    }
+
+    h1 {
+      font-size: 1.2rem;
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      color: #aaa;
+      margin-bottom: 2.5rem;
+      text-transform: uppercase;
+    }
+
+    .ring-container {
+      position: relative;
+      width: 260px;
+      height: 260px;
+      margin-bottom: 2rem;
+    }
+
+    svg.ring {
+      width: 260px;
+      height: 260px;
+      transform: rotate(-90deg);
+    }
+
+    .ring-bg { fill: none; stroke: #2a2a4a; stroke-width: 12; }
+    .ring-progress {
+      fill: none;
+      stroke-width: 12;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear, stroke 0.4s;
+    }
+
+    .time-display {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    .time-display .time {
+      font-size: 3.8rem;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+
+    .time-display .mode-label {
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      color: #888;
+      text-transform: uppercase;
+      margin-top: 0.4rem;
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 2.5rem;
+    }
+
+    button {
+      background: none;
+      border: 1.5px solid #444;
+      color: #ccc;
+      border-radius: 50px;
+      padding: 0.6rem 1.6rem;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      letter-spacing: 0.05em;
+    }
+
+    button:hover { background: #2a2a4a; border-color: #666; color: #fff; }
+
+    button.primary {
+      background: #e85d5d;
+      border-color: #e85d5d;
+      color: #fff;
+      font-weight: 500;
+      min-width: 110px;
+    }
+    button.primary:hover { background: #d94f4f; border-color: #d94f4f; }
+    button.primary.running { background: #4a9eff; border-color: #4a9eff; }
+    button.primary.running:hover { background: #3a8eef; border-color: #3a8eef; }
+    button.primary.break { background: #3ec97e; border-color: #3ec97e; }
+    button.primary.break:hover { background: #2eb96e; border-color: #2eb96e; }
+
+    .sessions {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 2rem;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #2a2a4a;
+      border: 1.5px solid #444;
+      transition: background 0.3s;
+    }
+    .dot.done { background: #e85d5d; border-color: #e85d5d; }
+
+    .settings {
+      display: flex;
+      gap: 2rem;
+      margin-top: 1rem;
+    }
+
+    .setting-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .setting-group label {
+      font-size: 0.7rem;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .setting-group .val {
+      font-size: 1.4rem;
+      font-weight: 300;
+      color: #ccc;
+    }
+
+    .setting-group .adj {
+      display: flex;
+      gap: 6px;
+    }
+
+    .adj button {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      padding: 0;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .notification {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      background: #2a2a4a;
+      border: 1px solid #444;
+      border-radius: 12px;
+      padding: 12px 24px;
+      font-size: 0.9rem;
+      color: #eee;
+      transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+      white-space: nowrap;
+    }
+    .notification.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<h1>Pomodoro</h1>
+
+<div class="ring-container">
+  <svg class="ring" viewBox="0 0 260 260">
+    <circle class="ring-bg" cx="130" cy="130" r="114"/>
+    <circle class="ring-progress" id="ring" cx="130" cy="130" r="114"
+      stroke="#e85d5d"
+      stroke-dasharray="716.28"
+      stroke-dashoffset="0"/>
+  </svg>
+  <div class="time-display">
+    <div class="time" id="time">25:00</div>
+    <div class="mode-label" id="mode-label">集中</div>
+  </div>
+</div>
+
+<div class="controls">
+  <button onclick="resetTimer()">リセット</button>
+  <button class="primary" id="start-btn" onclick="toggleTimer()">スタート</button>
+  <button onclick="skipPhase()">スキップ</button>
+</div>
+
+<div class="sessions" id="sessions"></div>
+
+<div class="settings">
+  <div class="setting-group">
+    <label>集中 (分)</label>
+    <div class="val" id="work-val">25</div>
+    <div class="adj">
+      <button onclick="adjust('work',-5)">−</button>
+      <button onclick="adjust('work',5)">＋</button>
+    </div>
+  </div>
+  <div class="setting-group">
+    <label>短い休憩</label>
+    <div class="val" id="short-val">5</div>
+    <div class="adj">
+      <button onclick="adjust('short',-1)">−</button>
+      <button onclick="adjust('short',1)">＋</button>
+    </div>
+  </div>
+  <div class="setting-group">
+    <label>長い休憩</label>
+    <div class="val" id="long-val">15</div>
+    <div class="adj">
+      <button onclick="adjust('long',-5)">−</button>
+      <button onclick="adjust('long',5)">＋</button>
+    </div>
+  </div>
+</div>
+
+<div class="notification" id="notif"></div>
+
+<script>
+  const CIRC = 2 * Math.PI * 114;
+  let settings = { work: 25, short: 5, long: 15 };
+  let phase = 'work';
+  let sessionsCompleted = 0;
+  let totalSeconds = 0;
+  let remaining = 0;
+  let running = false;
+  let interval = null;
+
+  const ring = document.getElementById('ring');
+  const timeEl = document.getElementById('time');
+  const modeEl = document.getElementById('mode-label');
+  const btnEl = document.getElementById('start-btn');
+  const sessionsEl = document.getElementById('sessions');
+  const notifEl = document.getElementById('notif');
+
+  function phaseDuration() {
+    if (phase === 'work') return settings.work * 60;
+    if (phase === 'short') return settings.short * 60;
+    return settings.long * 60;
+  }
+
+  function phaseLabel() {
+    return { work: '集中', short: '短い休憩', long: '長い休憩' }[phase];
+  }
+
+  function phaseColor() {
+    return { work: '#e85d5d', short: '#3ec97e', long: '#4a9eff' }[phase];
+  }
+
+  function init() {
+    totalSeconds = phaseDuration();
+    remaining = totalSeconds;
+    updateDisplay();
+    renderSessions();
+  }
+
+  function updateDisplay() {
+    const m = Math.floor(remaining / 60);
+    const s = remaining % 60;
+    timeEl.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    modeEl.textContent = phaseLabel();
+    const frac = remaining / totalSeconds;
+    ring.style.strokeDashoffset = CIRC * (1 - frac);
+    ring.style.stroke = phaseColor();
+
+    const isBreak = phase !== 'work';
+    btnEl.className = `primary${running ? ' running' : ''}${isBreak ? ' break' : ''}`;
+    document.title = `${timeEl.textContent} — ${phaseLabel()}`;
+  }
+
+  function renderSessions() {
+    sessionsEl.innerHTML = '';
+    for (let i = 0; i < 4; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot' + (i < sessionsCompleted % 4 ? ' done' : '');
+      sessionsEl.appendChild(d);
+    }
+  }
+
+  function toggleTimer() {
+    if (running) {
+      clearInterval(interval);
+      running = false;
+      btnEl.textContent = 'スタート';
+    } else {
+      running = true;
+      btnEl.textContent = '一時停止';
+      interval = setInterval(tick, 1000);
+    }
+    updateDisplay();
+  }
+
+  function tick() {
+    remaining--;
+    updateDisplay();
+    if (remaining <= 0) {
+      clearInterval(interval);
+      running = false;
+      onPhaseEnd();
+    }
+  }
+
+  function onPhaseEnd() {
+    if (phase === 'work') {
+      sessionsCompleted++;
+      renderSessions();
+      const isLong = sessionsCompleted % 4 === 0;
+      phase = isLong ? 'long' : 'short';
+      notify(isLong ? '4セッション完了！長い休憩を取りましょう' : '集中終了！短い休憩を取りましょう');
+    } else {
+      phase = 'work';
+      notify('休憩終了！次のセッションを始めましょう');
+    }
+    init();
+    btnEl.textContent = 'スタート';
+  }
+
+  function resetTimer() {
+    clearInterval(interval);
+    running = false;
+    btnEl.textContent = 'スタート';
+    phase = 'work';
+    init();
+  }
+
+  function skipPhase() {
+    clearInterval(interval);
+    running = false;
+    onPhaseEnd();
+    btnEl.textContent = 'スタート';
+  }
+
+  function adjust(key, delta) {
+    const mins = { work: [5,60], short: [1,30], long: [5,60] };
+    const [min, max] = mins[key];
+    settings[key] = Math.min(max, Math.max(min, settings[key] + delta));
+    document.getElementById(key + '-val').textContent = settings[key];
+    if (!running && phase === key) init();
+  }
+
+  let notifTimeout;
+  function notify(msg) {
+    notifEl.textContent = msg;
+    notifEl.classList.add('show');
+    clearTimeout(notifTimeout);
+    notifTimeout = setTimeout(() => notifEl.classList.remove('show'), 3500);
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('ポモドーロ', { body: msg });
+    }
+  }
+
+  init();
+</script>
+</body>
+</html>
